@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
       tag: 'CASHBACK E-WALLET',
       code: 'HEMATNUSA',
       title: 'Top Up DANA, GoPay & OVO Lebih Murah',
-      desc: 'Gunakan kode HEMATNUSA untuk potongan langsung Rp 2.500.'
+      desc: 'Gunakan kode HEMATNUSA untuk potongan langsung Rp 2.500 (min. transaksi Rp 10.000).'
     },
     {
       tag: 'BEBAS ADMIN PLN',
@@ -283,6 +283,29 @@ document.addEventListener('DOMContentLoaded', () => {
     return node;
   }
 
+  function createBrandLogo(size = 42) {
+    const wrapper = el('div', {
+      className: 'brand-logo-wrap',
+      style: `width:${size}px;height:${size}px;border-radius:11px;background:#ffffff;border:1px solid #e2e8f0;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;padding:2px;box-shadow:0 2px 6px rgba(15,23,42,0.06);`
+    });
+
+    const img = el('img', {
+      src: 'JaiStore.png',
+      alt: 'Logo JaiStore',
+      style: 'width:100%;height:100%;object-fit:contain;display:block;'
+    });
+
+    img.onerror = () => {
+      if (!img.dataset.triedJpeg) {
+        img.dataset.triedJpeg = 'true';
+        img.src = 'JaiStore.jpeg';
+      }
+    };
+
+    wrapper.appendChild(img);
+    return wrapper;
+  }
+
   function formatRp(num) {
     return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
   }
@@ -302,7 +325,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function getIconSVG(name) {
     const icons = {
-      bolt: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>',
       home: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>',
       receipt: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>',
       tag: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/></svg>',
@@ -360,9 +382,10 @@ document.addEventListener('DOMContentLoaded', () => {
       el('div', { className: 'container navbar-inner' }, [
         el('div', {
           className: 'brand',
+          style: 'display:flex;align-items:center;gap:11px;cursor:pointer;',
           onClick: () => { state.view = 'beranda'; renderApp(); }
         }, [
-          el('div', { className: 'brand-icon', innerHTML: getIconSVG('bolt') }),
+          createBrandLogo(42),
           el('div', {}, [
             el('div', { className: 'brand-title-row' }, [
               el('span', { className: 'brand-name', textContent: 'JaiStore' }),
@@ -423,9 +446,10 @@ document.addEventListener('DOMContentLoaded', () => {
             className: 'btn-hero-promo',
             textContent: 'Kode Promo: HEMATNUSA 📋',
             onClick: () => {
-              navigator.clipboard?.writeText('HEMATNUSA');
+              navigator.clipboard?.writeText('HEMATNUSA').catch(() => {});
               state.promoCode = 'HEMATNUSA';
               applyPromoCode();
+              renderApp();
               showToast('Kode promo HEMATNUSA disalin & diterapkan!');
             }
           })
@@ -516,9 +540,12 @@ document.addEventListener('DOMContentLoaded', () => {
           el('span', { className: 'step-num', textContent: '1' }),
           el('h3', { className: 'step-title', textContent: cat.inputLabel })
         ]),
-        detectedOp
-          ? el('span', { id: 'step1-op-badge', className: 'operator-pill', textContent: `📶 ${detectedOp}` })
-          : el('span', { id: 'step1-op-badge', className: 'operator-pill', style: 'display:none;', textContent: '' })
+        el('span', {
+          id: 'step1-op-badge',
+          className: 'operator-pill',
+          style: detectedOp ? '' : 'display:none;',
+          textContent: detectedOp ? `📶 ${detectedOp}` : ''
+        })
       ]),
       el('div', { className: 'input-group' }, [
         el('span', { className: 'input-icon', innerHTML: getIconSVG(cat.id) }),
@@ -563,6 +590,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!state.selectedProduct) {
               state.selectedProduct = activeTab.items[0];
             }
+            if (state.appliedPromo) {
+              applyPromoCode();
+            }
             renderApp();
             showToast('Data tagihan pelanggan ditemukan!');
           }
@@ -593,6 +623,9 @@ document.addEventListener('DOMContentLoaded', () => {
           onClick: () => {
             state.subTabId = tab.id;
             state.selectedProduct = null;
+            if (state.appliedPromo) {
+              applyPromoCode();
+            }
             renderApp();
           }
         })
@@ -603,6 +636,9 @@ document.addEventListener('DOMContentLoaded', () => {
           className: `product-card ${isSelected ? 'selected' : ''}`,
           onClick: () => {
             state.selectedProduct = item;
+            if (state.appliedPromo) {
+              applyPromoCode();
+            }
             renderApp();
           }
         }, [
@@ -734,9 +770,18 @@ document.addEventListener('DOMContentLoaded', () => {
       state.promoStatus = 'error';
       return;
     }
+
+    const promo = PROMOS[code];
     state.appliedPromo = code;
+
+    if (state.selectedProduct && state.selectedProduct.price < promo.minTx) {
+      state.promoStatus = 'error';
+      state.promoMessage = `Kode ${code} butuh min. transaksi ${formatRp(promo.minTx)}.`;
+      return;
+    }
+
     state.promoStatus = 'success';
-    state.promoMessage = `✓ Kode ${code} aktif (${PROMOS[code].label})`;
+    state.promoMessage = `✓ Kode ${code} aktif (${promo.label})`;
   }
 
   function handleCheckout() {
@@ -846,7 +891,7 @@ document.addEventListener('DOMContentLoaded', () => {
             style: 'flex:1;padding:12px;',
             textContent: 'Salin SN',
             onClick: () => {
-              navigator.clipboard?.writeText(tx.sn);
+              navigator.clipboard?.writeText(tx.sn).catch(() => {});
               showToast('Nomor SN berhasil disalin!');
             }
           }),
@@ -954,7 +999,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ]),
         el('div', { className: 'tx-item' }, [
           el('strong', { textContent: '3. Hubungi CS WhatsApp 24 Jam' }),
-          el('p', { style: 'font-size:0.84rem;color:#059669;font-weight:700;', textContent: 'WhatsApp Official: 0812-8888-9900' })
+          el('p', { style: 'font-size:0.84rem;color:#059669;font-weight:700;', textContent: 'WhatsApp Official: 0831-7142-6800' })
         ])
       ])
     ]);
@@ -966,8 +1011,11 @@ document.addEventListener('DOMContentLoaded', () => {
       el('div', { className: 'container' }, [
         el('div', { className: 'footer-grid' }, [
           el('div', {}, [
-            el('div', { className: 'brand' }, [
-              el('div', { className: 'brand-icon', style: 'width:34px;height:34px;', innerHTML: getIconSVG('bolt') }),
+            el('div', {
+              className: 'brand',
+              style: 'display:flex;align-items:center;gap:10px;margin-bottom:10px;'
+            }, [
+              createBrandLogo(36),
               el('span', { className: 'brand-name', style: 'font-size:1.1rem;', textContent: 'JaiStore PPOB' })
             ]),
             el('p', {
@@ -992,7 +1040,7 @@ document.addEventListener('DOMContentLoaded', () => {
             el('ul', { className: 'footer-links' }, [
               el('li', { textContent: 'Cara Transaksi', onClick: () => { state.view = 'bantuan'; renderApp(); } }),
               el('li', { textContent: 'Cek Status Pembayaran', onClick: () => { state.view = 'transaksi'; renderApp(); } }),
-              el('li', { textContent: '💬 CS 24 Jam: 0812-8888-9900', onClick: () => showToast('Menghubungkan ke CS  083171426800...') })
+              el('li', { textContent: '💬 CS 24 Jam: 0831-7142-6800', onClick: () => showToast('Menghubungkan ke CS 0831-7142-6800...') })
             ])
           ])
         ]),
@@ -1018,7 +1066,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   setInterval(() => {
-    if (state.view === 'beranda') {
+    const activeTag = document.activeElement?.tagName;
+    const hasModal = Boolean(document.querySelector('.modal-backdrop'));
+    if (state.view === 'beranda' && !hasModal && activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
       state.bannerIndex = (state.bannerIndex + 1) % BANNERS.length;
       renderApp();
     }
