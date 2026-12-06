@@ -992,7 +992,7 @@ document.addEventListener('DOMContentLoaded', () => {
             el('ul', { className: 'footer-links' }, [
               el('li', { textContent: 'Cara Transaksi', onClick: () => { state.view = 'bantuan'; renderApp(); } }),
               el('li', { textContent: 'Cek Status Pembayaran', onClick: () => { state.view = 'transaksi'; renderApp(); } }),
-              el('li', { textContent: '💬 CS 24 Jam: 0812-8888-9900', onClick: () => showToast('Menghubungkan ke CS 0812-8888-9900...') })
+              el('li', { textContent: '💬 CS 24 Jam: 0812-8888-9900', onClick: () => showToast('Menghubungkan ke CS  083171426800...') })
             ])
           ])
         ]),
